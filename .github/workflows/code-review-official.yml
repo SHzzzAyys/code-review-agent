@@ -1,0 +1,60 @@
+# =============================================================================
+# Option 1: Official Claude Code GitHub Action (recommended)
+#
+# This uses Anthropic's official action. It:
+#   - Triggers on PR open/comment
+#   - Responds to @claude mentions in PR comments
+#   - Automatically posts review comments on the PR
+#
+# Setup:
+#   1. Go to repo Settings > Secrets and variables > Actions
+#   2. Add secret: ANTHROPIC_API_KEY (your API key)
+#   3. Copy this file to .github/workflows/code-review.yml in your repo
+# =============================================================================
+
+name: Claude Code Review (Official)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]
+
+jobs:
+  review:
+    # Run on PR events, or when someone comments @claude on a PR
+    if: |
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request &&
+       contains(github.event.comment.body, '@claude'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Claude Code Review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+
+          # Custom prompt for code review behavior
+          custom_instructions: |
+            You are a senior code reviewer. Focus on:
+            - Bugs and logic errors
+            - Security vulnerabilities
+            - Performance issues
+            - Error handling gaps
+            Skip minor style nitpicks. Be concise and actionable.
+
+          # Trigger on @claude mentions in comments
+          trigger_phrase: "@claude"
+
+          # Allowed tools for the review
+          allowed_tools: "Read,Bash"
